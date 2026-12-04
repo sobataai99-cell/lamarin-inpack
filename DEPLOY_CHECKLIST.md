@@ -1,34 +1,54 @@
 # DEPLOY_CHECKLIST — SuperTim (lamarin-inpack)
 
-Status: kode lokal selesai, **belum login, belum push, belum deploy**.
-Yang di bawah ini masih harus dilakukan oleh pemilik akun (parent agent).
+Status per 2026-12-05 pagi: **GitHub beres, Neon beres, Vercel belum.**
+Repo: https://github.com/sobataai99-cell/lamarin-inpack (publik, 34 file, 3 commit).
+Neon: proyek `lamarin-inpack-db` (ID raspy-queen-33906830), Singapore
+aws-ap-southeast-1, Postgres 18, database neondb. `DATABASE_URL` sudah di
+`.env.local` (jangan commit). Tabel sudah dibuat, seed 29 pelamar +
+campaign CMP-202611-001 sudah terverifikasi di database.
 
-## 1. Login yang masih dibutuhkan (3 akun)
+## 1. Login (3 akun)
 
-- [ ] GitHub — `gh auth login` (akun pemilik repo lamarin-inpack)
-- [ ] Neon — `npx neonctl auth` (buat project database)
-- [ ] Vercel — `npx vercel login` (lanjutkan dengan GitHub)
+- [x] GitHub — login browser sebagai sobataai99-cell (2026-12-04 21:02 WIB);
+      konektor GitHub Muse terhubung, akses All repositories.
+      Catatan: `gh` CLI di komputer Muse tetap belum login; pembuatan repo
+      lewat konektor ditolak GitHub (403, aplikasi tidak boleh membuat repo),
+      jadi repo dibuat lewat browser. Push kode lewat snapshot push konektor,
+      bukan `git push` (riwayat Git lokal dan GitHub berbeda).
+- [x] Neon — login lewat browser konsol (akun Kenzi); `neonctl auth` tidak
+      bisa dipakai di sini karena tautan loginnya butuh browser di mesin
+      yang sama (loopback 127.0.0.1).
+- [ ] Vercel — `npx vercel login` (lanjutkan dengan GitHub) atau konektor Vercel.
 
-## 2. Neon (Singapore)
+## 2. Neon (Singapore) — selesai
 
-- [ ] `npx neonctl projects create --name lamarin-inpack-db --region-id aws-ap-southeast-1 --output json`
-- [ ] Ambil `connection_uri` → tulis ke `.env.local` sebagai `DATABASE_URL` (jangan commit)
-- [ ] `npx drizzle-kit migrate` (bukan `push --force`)
-- [ ] `npm run db:seed` — 29 pelamar + campaign CMP-202611-001
+- [x] Proyek `lamarin-inpack-db` dibuat lewat konsol Neon (bukan `neonctl`).
+- [x] `connection_uri` (pooled) → `.env.local` sebagai `DATABASE_URL`.
+- [x] Migrasi: `npx drizzle-kit migrate` JANGAN diandalkan — dengan driver
+      `@neondatabase/serverless` (HTTP) perintah itu keluar kode 0 tapi
+      TIDAK membuat tabel apa pun (diam-diam tidak jalan). Migrasi
+      `drizzle/0000_nice_captain_cross.sql` (4 tabel + 2 FK) diterapkan
+      manual lewat HTTP driver + baris jurnal `drizzle.__drizzle_migrations`.
+- [x] `npm run db:seed` — 29 pelamar + campaign CMP-202611-001 (terverifikasi).
+      Catatan: skrip seed diperbaiki jadi `tsx --env-file=.env.local ...`
+      karena `dotenv/config` hanya membaca `.env`, bukan `.env.local`.
 
-## 3. GitHub
+## 3. GitHub — selesai
 
-- [ ] `gh repo view lamarin-inpack` — cek apakah nama sudah dipakai di akun ini
-- [ ] `gh repo create lamarin-inpack --public --source=. --remote=origin --push`
-      (atau `--private` bila mau tertutup)
+- [x] Repo `lamarin-inpack` dibuat lewat browser — publik, kosong tanpa README.
+- [x] Kode terunggah lewat snapshot push konektor (33 file UTF-8,
+      commit a78338f) + `favicon.ico` diunggah lewat browser (commit ae45014,
+      file biner tidak bisa ikut snapshot).
 
 ## 4. Vercel
 
 - [ ] `npx vercel project ls` — cek nama proyek lamarin-inpack
 - [ ] Cek domain: `curl -I https://lamarin-inpack.vercel.app`
-      (30 Nov 2026: 404 DEPLOYMENT_NOT_FOUND — belum ada web aktif, kemungkinan tersedia)
+      (30 Nov 2026: 404 DEPLOYMENT_NOT_FOUND — belum ada web aktif, kemungkinan tersedia;
+      dicek lagi 4 Des 2026: masih 404)
 - [ ] `npx vercel link --yes --project lamarin-inpack`
 - [ ] `DATABASE_URL` → Vercel env `production` dan `preview`
+      (pakai string koneksi pooled yang sama seperti di `.env.local`)
 - [ ] `npx vercel --prod --yes`
 - [ ] Bila Vercel menambahkan akhiran acak (mis. `lamarin-inpack-x7y8.vercel.app`),
       laporkan ke user dan ganti nama/domain ke alternatif bersih — jangan biarkan link acak.
