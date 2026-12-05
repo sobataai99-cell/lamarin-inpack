@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Applicant } from "@/lib/data";
 import { STAGES, WA_GREETING, waBusinessLink, waChatLink } from "@/lib/data";
 import { ScoreBadge, StatusBadge } from "@/components/ui";
+import { saveWaTest } from "@/app/actions";
 
 const WA_TESTS = [
   { id: "motivasi", label: "Motivasi & komitmen bekerja (1–5)" },
@@ -22,6 +23,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
   const [scores, setScores] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const selected = queue.find((a) => a.id === selectedId) ?? queue[0];
 
@@ -45,7 +47,19 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
         ).toFixed(1)
       : "—";
 
-  function saveResult() {
+  async function saveResult() {
+    setBusy(true);
+    const res = await saveWaTest(selected.id, { checks, scores, note, avg: avgScore });
+    setBusy(false);
+    if (res.ok) {
+      try {
+        localStorage.removeItem(`supertim-teswa-${selected.id}`);
+      } catch {
+        /* abaikan */
+      }
+      setSaved(`Hasil Tes WA ${selected.nama} tersimpan di database (rata-rata ${avgScore}/5), terlihat di semua perangkat. Lanjutkan ke Wawancara bila lolos.`);
+      return;
+    }
     try {
       localStorage.setItem(
         `supertim-teswa-${selected.id}`,
@@ -66,7 +80,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
             key={a.id}
             type="button"
             onClick={() => setSelectedId(a.id)}
-            className={`w-full rounded-2xl border p-4 text-left shadow-sm ${a.id === selected.id ? "border-gold bg-white" : "border-line bg-white/70"}`}
+            className={`w-full rounded-2xl border p-4 text-left shadow-sm ${a.id === selected.id ? "border-blue-800 bg-white" : "border-line bg-white/70"}`}
           >
             <span className="flex items-center justify-between gap-2">
               <strong className="text-sm">{a.nama}</strong>
@@ -89,7 +103,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
           </div>
           <ol className="mt-4 flex flex-wrap gap-1.5">
             {STAGES.map((s, i) => (
-              <li key={s.id} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${i <= 2 ? "bg-gold text-white" : "bg-cream"}`}>
+              <li key={s.id} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${i <= 2 ? "bg-blue-800 text-white" : "bg-cream"}`}>
                 {i + 1}. {s.label}
               </li>
             ))}
@@ -98,10 +112,10 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
             <a href={waChatLink(selected, "Saya lanjutkan dengan Tes WA singkat ya. Mohon dijawab sejujur-jujurnya.")} target="_blank" rel="noreferrer" className="rounded-full bg-charcoal px-4 py-2 text-sm font-bold text-white">
               Chat WhatsApp Pelamar
             </a>
-            <a href={waBusinessLink(WA_TEMPLATE)} target="_blank" rel="noreferrer" className="rounded-full border border-gold px-4 py-2 text-sm font-bold text-gold">
+            <a href={waBusinessLink(WA_TEMPLATE)} target="_blank" rel="noreferrer" className="rounded-xl border border-blue-800 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100">
               Chat via WA Bisnis (+62 896-7171-2020)
             </a>
-            <a href={selected.cvLink} target="_blank" rel="noreferrer" className="rounded-full bg-gold px-4 py-2 text-sm font-bold text-white">Buka CV</a>
+            <a href={selected.cvLink} target="_blank" rel="noreferrer" className="rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900">Buka CV</a>
             <a href="https://drive.google.com/drive/folders/1qQWLXg5KFiILNApjWedeRmpchPo0basQ" target="_blank" rel="noreferrer" className="rounded-full border border-line bg-white px-4 py-2 text-sm font-bold">Buka Surat Lamaran</a>
           </div>
           <p className="mt-3 rounded-xl bg-ivory p-3 text-xs leading-relaxed text-muted">
@@ -146,7 +160,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
             />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={saveResult} className="rounded-full bg-gold px-4 py-2 text-sm font-bold text-white">Simpan Hasil Tes WA</button>
+            <button type="button" disabled={busy} onClick={saveResult} className="rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-50">Simpan Hasil Tes WA</button>
             <span className="text-xs text-muted self-center">Setelah tersimpan, lanjutkan kandidat ke Wawancara dari menu Data Pelamar.</span>
           </div>
           {saved && <p className="mt-3 text-sm font-semibold text-emerald-700">{saved}</p>}

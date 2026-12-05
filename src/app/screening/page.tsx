@@ -1,8 +1,10 @@
-import { applicants } from "@/lib/data";
+import { connection } from "next/server";
+import { loadApplicants } from "@/lib/data";
 import ScreeningClient from "@/components/ScreeningClient";
 
-
-export default function ScreeningPage() {
+export default async function ScreeningPage() {
+  await connection();
+  const applicants = await loadApplicants();
   // Antrean: yang sudah masuk tahap berikutnya — Layak Dihubungi, Tes WA,
   // Wawancara — plus Cadangan dan Prioritas AI (skor >= 80) agar tidak terlewat.
   const queue = applicants.filter(
@@ -12,8 +14,8 @@ export default function ScreeningPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-gold">Menu 3 — Screening</p>
-        <h1 className="mt-1 text-2xl font-bold md:text-3xl">Screening Kandidat</h1>
+        <p className="text-xs font-bold uppercase tracking-widest text-blue-800">Menu 3 — Screening</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#0a0f38] md:text-3xl">Screening Kandidat</h1>
         <p className="mt-1 text-sm text-muted">
           Tahapan: Berkas Lolos → Rekomendasi AI → Tes WA → Wawancara → Masa Percobaan / Training → Kontrak Kerja.
           Pilih kandidat di antrean, lakukan Tes WA, catat hasilnya, lalu lanjutkan ke Wawancara.

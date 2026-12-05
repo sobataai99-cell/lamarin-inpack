@@ -1,4 +1,6 @@
 import rawApplicants from "@/db/applicants.json";
+import { db } from "@/db";
+import * as schema from "@/db/schema";
 
 export const WA_BUSINESS_NUMBER = "6289671712020";
 export const WA_GREETING = "Halo, Saya Ifa Admin dari Inpack Solution.";
@@ -49,6 +51,59 @@ export type Applicant = {
 
 export const applicants = rawApplicants as Applicant[];
 
+/**
+ * Muat pelamar dari Neon bila DATABASE_URL terisi, kalau tidak pakai data
+ * seed (applicants.json). Halaman memakai ini supaya keputusan HRD yang
+ * tersimpan di database langsung terlihat di semua perangkat.
+ * Bila database tidak bisa dijangkau, kembali ke data seed agar halaman
+ * tetap tampil.
+ */
+export async function loadApplicants(): Promise<Applicant[]> {
+  if (!db) return applicants;
+  try {
+    const rows = await db.select().from(schema.applicants);
+    // Petakan eksplisit ke tipe Applicant (tanpa createdAt dari database,
+    // supaya data bisa dikirim ke komponen client tanpa error serialisasi).
+    const list: Applicant[] = rows.map((r) => ({
+      id: r.id,
+      timestamp: r.timestamp,
+      email: r.email,
+      nama: r.nama,
+      noWa: r.noWa,
+      domisili: r.domisili,
+      posisi: r.posisi,
+      posisiAsli: r.posisiAsli,
+      pengalamanSablon: r.pengalamanSablon,
+      tempatTanggalLahir: r.tempatTanggalLahir,
+      usia: r.usia,
+      usiaAsli: r.usiaAsli,
+      simC: r.simC,
+      kerjaTerakhir: r.kerjaTerakhir,
+      sebabKeluar: r.sebabKeluar,
+      gaji: r.gaji,
+      cvLink: r.cvLink,
+      jobdesk: r.jobdesk,
+      campaignId: r.campaignId,
+      source: r.source,
+      status: r.status as ApplicantStatus,
+      formScore: r.formScore,
+      aiScore: r.aiScore,
+      aiRecommendation: r.aiRecommendation,
+      aiNotes: r.aiNotes,
+      dropReason: r.dropReason,
+      dropStage: r.dropStage,
+    }));
+    return list.length > 0 ? list : applicants;
+  } catch {
+    return applicants;
+  }
+}
+
+export async function loadApplicant(id: string): Promise<Applicant | undefined> {
+  const list = await loadApplicants();
+  return list.find((a) => a.id === id);
+}
+
 export const campaign = {
   id: "CMP-202611-001",
   name: "Sablon & Gudang Batch Nov 2026",
@@ -95,8 +150,8 @@ export const STATUS_LABEL: Record<ApplicantStatus, string> = {
   gugur: "Tidak Dilanjutkan",
 };
 
-export function getApplicant(id: string) {
-  return applicants.find((a) => a.id === id);
+export function getApplicant(id: string, list: Applicant[] = applicants) {
+  return list.find((a) => a.id === id);
 }
 
 /** Umur: pakai kolom USIA; kalau kosong, hitung dari tanggal lahir. */
@@ -179,26 +234,26 @@ export function requirementChecklist(a: Applicant) {
   ];
 }
 
-export function dashboardStats() {
+export function dashboardStats(list: Applicant[] = applicants) {
   const byDay = new Map<string, number>();
-  for (const a of applicants) {
+  for (const a of list) {
     const k = dayKey(a.timestamp);
     byDay.set(k, (byDay.get(k) ?? 0) + 1);
   }
   const perDay = [...byDay.entries()]
     .map(([day, count]) => ({ day, count }))
     .sort((x, y) => {
-      const dx = applicants.find((a) => dayKey(a.timestamp) === x.day);
-      const dy = applicants.find((a) => dayKey(a.timestamp) === y.day);
+      const dx = list.find((a) => dayKey(a.timestamp) === x.day);
+      const dy = list.find((a) => dayKey(a.timestamp) === y.day);
       return (parseDate(dx?.timestamp ?? "")?.getTime() ?? 0) - (parseDate(dy?.timestamp ?? "")?.getTime() ?? 0);
     });
-  const cadangan = applicants.filter((a) => a.aiRecommendation.includes("CADANGAN")).length;
-  const prioritas = applicants.filter((a) => a.aiRecommendation.includes("PRIORITAS")).length;
-  const gugur = applicants.filter((a) => a.status === "gugur");
+  const cadangan = list.filter((a) => a.aiRecommendation.includes("CADANGAN")).length;
+  const prioritas = list.filter((a) => a.aiRecommendation.includes("PRIORITAS")).length;
+  const gugur = list.filter((a) => a.status === "gugur");
   // Menunggu terlalu lama: status masih Baru dan masuk sebelum 21 Nov 2026.
-  const waiting = applicants.filter((a) => {
+  const waiting = list.filter((a) => {
     const d = parseDate(a.timestamp);
     return a.status === "baru" && d !== null && d < new Date(2026, 10, 21);
   });
-  return { perDay, cadangan, prioritas, gugur, waiting, total: applicants.length };
+  return { perDay, cadangan, prioritas, gugur, waiting, total: list.length };
 }

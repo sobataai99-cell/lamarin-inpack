@@ -1,24 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ageOf, applicants, getApplicant, requirementChecklist, STAGES } from "@/lib/data";
+import { connection } from "next/server";
+import { ageOf, loadApplicant, requirementChecklist, STAGES } from "@/lib/data";
 import { Card, ScoreBadge, SectionTitle, StatusBadge } from "@/components/ui";
 import DetailActions from "@/components/DetailActions";
-
-export function generateStaticParams() {
-  return applicants.map((a) => ({ id: a.id }));
-}
 
 
 export default async function PelamarDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const a = getApplicant(id);
+  await connection();
+  const a = await loadApplicant(id);
   if (!a) notFound();
   const checklist = requirementChecklist(a);
   const passed = checklist.filter((c) => c.ok).length;
 
   return (
     <div className="space-y-6">
-      <Link href="/pelamar" className="text-sm font-semibold text-gold">← Kembali ke Data Pelamar</Link>
+      <Link href="/pelamar" className="text-sm font-semibold text-blue-800 hover:underline">← Kembali ke Data Pelamar</Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl">{a.nama}</h1>
@@ -50,7 +48,7 @@ export default async function PelamarDetailPage({ params }: { params: Promise<{ 
           </dl>
           <p className="mt-4 text-sm leading-relaxed"><strong>Jobdesk sebelumnya:</strong> {a.jobdesk || "—"}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a href={a.cvLink} target="_blank" rel="noreferrer" className="rounded-full bg-gold px-4 py-2 text-sm font-bold text-white">Buka CV (Drive)</a>
+            <a href={a.cvLink} target="_blank" rel="noreferrer" className="rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900">Buka CV (Drive)</a>
             <a href="https://drive.google.com/drive/folders/1qQWLXg5KFiILNApjWedeRmpchPo0basQ" target="_blank" rel="noreferrer" className="rounded-full border border-line bg-white px-4 py-2 text-sm font-bold">Buka Folder Lamaran</a>
           </div>
         </Card>

@@ -28,8 +28,10 @@ belum ada web aktif, kemungkinan tersedia — pastikan saat `vercel link`).
   (Form Responses 1, baris 2–30), campaign CMP-202611-001.
 - Tanpa `DATABASE_URL`, aplikasi memakai data seed sehingga `npm run build`
   tetap berhasil. Keputusan HRD dan hasil Tes WA di mode seed disimpan
-  di localStorage perangkat; di deploy Neon, ganti dengan Server Action
-  yang menulis ke tabel `applicants` + `activity_log`.
+  di localStorage perangkat; bila `DATABASE_URL` terisi, keduanya disimpan
+  ke database Neon lewat Server Action (`src/app/actions.ts`) — halaman
+  dimuat dinamis dari database (`loadApplicants`), jadi keputusan Ifa
+  langsung terlihat di perangkat Amir, dan sebaliknya.
 - WA Bisnis: +6289671712020, admin Ifa.
   Sapaan: “Halo, Saya Ifa Admin dari Inpack Solution.”
 - Drive CV & lamaran: folder “SuperTim - CV & Lamaran”
@@ -54,6 +56,11 @@ npm run db:seed            # isi campaign + 29 pelamar
 
 `npm run build` TIDAK menjalankan migrasi. Jangan pernah memakai
 `drizzle-kit push --force` di build untuk data pelamar sungguhan.
+
+Catatan: `drizzle-kit migrate` dengan driver HTTP `@neondatabase/serverless`
+keluar kode 0 tapi diam-diam TIDAK membuat tabel. Bila itu terjadi,
+terapkan file SQL di `./drizzle` secara manual lewat HTTP driver, lalu isi
+baris jurnal `drizzle.__drizzle_migrations` (hash = sha256 isi file SQL).
 
 ## Deploy (Zettbos, lihat DEPLOY_CHECKLIST.md)
 

@@ -29,7 +29,7 @@ export default function PelamarFilter({ applicants }: { applicants: Applicant[] 
           onChange={(e) => setQ(e.target.value)}
           placeholder="Cari nama, domisili, atau ID…"
           aria-label="Cari pelamar"
-          className="min-w-56 flex-1 rounded-full border border-line bg-white px-4 py-2 text-sm outline-none focus:border-gold"
+          className="min-w-56 flex-1 rounded-full border border-line bg-white px-4 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200"
         />
         <select value={posisi} onChange={(e) => setPosisi(e.target.value)} aria-label="Filter posisi" className="rounded-full border border-line bg-white px-3 py-2 text-sm">
           <option>Semua</option>
@@ -49,7 +49,7 @@ export default function PelamarFilter({ applicants }: { applicants: Applicant[] 
       <p className="mb-4 text-sm text-muted">Menampilkan {filtered.length} dari {applicants.length} pelamar • Campaign CMP-202611-001</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((a) => (
-          <Link key={a.id} href={`/pelamar/${a.id}`} className="rounded-2xl border border-line bg-white p-5 shadow-sm transition hover:border-gold">
+          <Link key={a.id} href={`/pelamar/${a.id}`} className="rounded-2xl border border-line bg-white p-5 shadow-sm transition hover:border-blue-500">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-bold leading-snug">{a.nama}</h3>
@@ -64,7 +64,7 @@ export default function PelamarFilter({ applicants }: { applicants: Applicant[] 
             </p>
             <div className="mt-3 flex items-center justify-between gap-2">
               <StatusBadge status={a.status} />
-              <span className="text-xs font-semibold text-gold">Lihat CV &amp; Detail →</span>
+              <span className="text-xs font-semibold text-blue-800">Lihat CV &amp; Detail →</span>
             </div>
           </Link>
         ))}

@@ -3,18 +3,30 @@
 import { useEffect, useState } from "react";
 import type { Applicant } from "@/lib/data";
 import { waChatLink } from "@/lib/data";
+import { saveDecision } from "@/app/actions";
 
 /**
- * Keputusan HRD disimpan di localStorage (mode seed / tanpa Neon).
- * Di deploy dengan Neon, ganti dengan Server Action yang menulis
- * ke tabel applicants + activity_log (lihat README).
+ * Keputusan HRD tersimpan di database Neon (Server Action) supaya Ifa dan
+ * Amir melihat keputusan yang sama di semua perangkat. Bila database belum
+ * terhubung, keputusan disimpan di localStorage perangkat ini saja.
  */
 export default function DetailActions({ applicant }: { applicant: Applicant }) {
-  const [decision, setDecision] = useState<string>("");
-  const [reason, setReason] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [decision, setDecision] = useState<string>(() =>
+    ["tes_wa", "wawancara", "percobaan", "kontrak", "dipilih"].includes(applicant.status)
+      ? "lanjut"
+      : applicant.status === "cadangan"
+        ? "cadangan"
+        : applicant.status === "gugur"
+          ? "tidak"
+          : "",
+  );
+  const [reason, setReason] = useState(applicant.dropReason ?? "");
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // Cadangan bila belum ada keputusan di database: baca localStorage lama.
+    if (decision) return;
     try {
       const raw = localStorage.getItem(`supertim-decision-${applicant.id}`);
       if (raw) {
@@ -25,10 +37,32 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
     } catch {
       /* abaikan */
     }
-  }, [applicant.id]);
+  }, [applicant.id, decision]);
 
-  function save(next: string) {
+  async function save(next: string) {
     setDecision(next);
+    setBusy(true);
+    const res = await saveDecision(
+      applicant.id,
+      next as "lanjut" | "cadangan" | "tidak",
+      next === "tidak" ? reason : "",
+    );
+    setBusy(false);
+    if (res.ok) {
+      try {
+        localStorage.removeItem(`supertim-decision-${applicant.id}`);
+      } catch {
+        /* abaikan */
+      }
+      setSaved(
+        next === "lanjut"
+          ? "Keputusan tersimpan di database — kandidat masuk antrean Screening, terlihat di semua perangkat."
+          : next === "cadangan"
+            ? "Keputusan tersimpan di database — kandidat masuk daftar Cadangan, terlihat di semua perangkat."
+            : "Keputusan tersimpan di database — kandidat ditandai Tidak Dilanjutkan, terlihat di semua perangkat.",
+      );
+      return;
+    }
     try {
       localStorage.setItem(
         `supertim-decision-${applicant.id}`,
@@ -37,20 +71,26 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
     } catch {
       /* abaikan */
     }
-    setSaved(true);
+    setSaved(
+      next === "lanjut"
+        ? "Database belum terhubung — keputusan tersimpan di perangkat ini saja. Kandidat masuk antrean Screening."
+        : next === "cadangan"
+          ? "Database belum terhubung — keputusan tersimpan di perangkat ini saja. Kandidat masuk daftar Cadangan."
+          : "Database belum terhubung — keputusan tersimpan di perangkat ini saja. Kandidat ditandai Tidak Dilanjutkan.",
+    );
   }
 
   return (
     <div className="space-y-3">
       <p className="text-sm font-bold">Keputusan HRD</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => save("lanjut")} className={`rounded-full px-4 py-2 text-sm font-bold ${decision === "lanjut" ? "bg-emerald-700 text-white" : "border border-line bg-white"}`}>
+        <button type="button" disabled={busy} onClick={() => save("lanjut")} className={`rounded-full px-4 py-2 text-sm font-bold ${decision === "lanjut" ? "bg-emerald-700 text-white" : "border border-line bg-white"}`}>
           Lanjut ke Screening
         </button>
-        <button type="button" onClick={() => save("cadangan")} className={`rounded-full px-4 py-2 text-sm font-bold ${decision === "cadangan" ? "bg-amber-600 text-white" : "border border-line bg-white"}`}>
+        <button type="button" disabled={busy} onClick={() => save("cadangan")} className={`rounded-full px-4 py-2 text-sm font-bold ${decision === "cadangan" ? "bg-amber-600 text-white" : "border border-line bg-white"}`}>
           Cadangan
         </button>
-        <button type="button" onClick={() => save("tidak")} className={`rounded-full px-4 py-2 text-sm font-bold ${decision === "tidak" ? "bg-red-700 text-white" : "border border-line bg-white"}`}>
+        <button type="button" disabled={busy} onClick={() => save("tidak")} className={`rounded-full px-4 py-2 text-sm font-bold ${decision === "tidak" ? "bg-red-700 text-white" : "border border-line bg-white"}`}>
           Tidak Dilanjutkan
         </button>
       </div>
@@ -66,10 +106,9 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
         </label>
       )}
       {saved && (
-        <p className="text-sm font-semibold text-emerald-700">
-          Keputusan tersimpan di perangkat ini{decision === "lanjut" ? " — kandidat masuk antrean Screening." : decision === "cadangan" ? " — kandidat masuk daftar Cadangan." : " — kandidat ditandai Tidak Dilanjutkan."}
-        </p>
+        <p className="text-sm font-semibold text-emerald-700">{saved}</p>
       )}
+      {busy && <p className="text-sm text-muted">Menyimpan…</p>}
       <a
         href={waChatLink(applicant, "Apakah Anda masih berminat dan bisa hadir untuk tahap berikutnya?")}
         target="_blank"

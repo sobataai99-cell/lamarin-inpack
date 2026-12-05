@@ -1,17 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ivory: #faf7f2;
-  --color-cream: #f3ede3;
-  --color-charcoal: #1c1a17;
-  --color-muted: #6b655c;
-  --color-gold: #b08d3c;
-  --color-gold-light: #e8d9b0;
-  --color-line: #e5ded2;
+  /* Tema "ERP Blue" — sama dengan ERP 4 Pilar / OperationKu (token OperationKu,
+     yang paling konsisten: charcoal sama dengan gradien sidebar). */
+  --color-ivory: #dbe3ef;
+  --color-cream: #cdd8ea;
+  --color-charcoal: #0a0f38;
+  --color-muted: #4a5a7d;
+  --color-line: #b8c6de;
 }
 
 body {
-  background: #faf7f2;
-  color: #1c1a17;
+  background: #dbe3ef;
+  color: #0a0f38;
   font-family: var(--font-geist-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+}
+
+::selection {
+  background: #1e40af;
+  color: #ffffff;
 }
