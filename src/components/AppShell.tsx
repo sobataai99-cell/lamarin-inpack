@@ -113,7 +113,7 @@ function SidebarFooter({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="border-t border-blue-900/60 px-4 py-3">
       <p className="mb-1.5 text-[11px] text-blue-200">by</p>
-      <div className="mx-auto w-44 rounded-2xl bg-white p-2.5">
+      <div className="mx-auto w-[117px] rounded-2xl bg-white p-2.5">
         <img src="/logo-rancang-alur.png" alt="Rancang Alur" className="h-auto w-full" />
       </div>
     </div>
@@ -197,12 +197,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <p>
             SuperTim — data dari Google Form “Lamaran Inpack Solution - SuperTim” → Sheet
             “SuperTim - Lamaran Inpack Solution”. WA Bisnis: +62 896-7171-2020.
-          </p>
-          <p className="mt-2 flex items-center gap-2">
-            <span>by</span>
-            <span className="rounded-lg bg-white p-1.5 shadow-sm">
-              <img src="/logo-rancang-alur.png" alt="Rancang Alur" className="h-10 w-auto" />
-            </span>
           </p>
         </footer>
       </div>
