@@ -8,7 +8,10 @@ import {
   applyCorrection,
   applyDecision,
   applyWaTest,
+  rowToStep,
   snapshotOf,
+  stepToRowFields,
+  waDetailOf,
   validateCancel,
   type CorrectableField,
   type Decision,
@@ -59,7 +62,7 @@ async function loadState(applicantId: string): Promise<PelamarState | null> {
       formScore: a.formScore,
       aiScore: a.aiScore,
     },
-    steps: steps.map((s) => ({ stage: s.stage, status: s.status, score: s.score, notes: s.notes })),
+    steps: steps.map((s) => rowToStep(s)),
   };
 }
 
@@ -101,10 +104,7 @@ async function persist(
           db.insert(schema.screeningSteps).values(
             next.steps.map((s) => ({
               applicantId,
-              stage: s.stage,
-              status: s.status,
-              score: s.score,
-              notes: s.notes,
+              ...stepToRowFields(s),
               updatedAt: new Date(),
             })),
           ),
@@ -159,7 +159,7 @@ export type WaTestInput = {
   checks: Record<string, boolean>;
   scores: Record<string, string>;
   note: string;
-  avg: string;
+  // Rata-rata tidak dikirim klien: dihitung ulang di server dari skor.
 };
 
 /**
@@ -175,7 +175,7 @@ export async function saveWaTest(
   try {
     const before = await loadState(applicantId);
     if (!before) return { ok: false, error: "Pelamar tidak ditemukan" };
-    const result = applyWaTest(before, input.scores, input.note);
+    const result = applyWaTest(before, input.scores, input.note, input.checks);
     if ("error" in result) return { ok: false, error: result.error };
     const oldStep = before.steps.find((s) => s.stage === "tes_wa");
     const isCorrection = oldStep?.status === "selesai";
@@ -183,7 +183,7 @@ export async function saveWaTest(
       kind: "tes_wa",
       action: isCorrection ? "Koreksi Hasil Tes WA" : "Tes WA selesai",
       note: isCorrection
-        ? `Lama: ${oldStep?.notes || "—"} → Baru: ${result.detail}`
+        ? `Lama: ${oldStep ? waDetailOf(oldStep) || "—" : "—"} → Baru: ${result.detail}`
         : result.detail,
       snapshot: snapshotOf(before),
     });

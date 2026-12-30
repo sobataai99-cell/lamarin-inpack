@@ -58,6 +58,11 @@ export const screeningSteps = pgTable("screening_steps", {
   status: text("status").notNull().default("belum"), // belum | sedang | selesai | gugur
   score: integer("score"),
   notes: text("notes").notNull().default(""),
+  // Tes WA: centang selesai per butir + skor per butir (JSON), supaya
+  // form Screening terisi kembali persis sesudah muat ulang. Sebelumnya
+  // centang dikirim klien tapi dibuang server (isian mati).
+  checks: text("checks").notNull().default(""),
+  scores: text("scores").notNull().default(""),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 

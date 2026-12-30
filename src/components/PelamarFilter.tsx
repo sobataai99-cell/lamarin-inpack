@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Applicant } from "@/lib/data";
-import { ageOf } from "@/lib/data";
+import { ageOf, STATUS_LABEL, type ApplicantStatus } from "@/lib/data";
+import { filterApplicants, posisiOptions } from "@/lib/filter-pelamar";
 import { ScoreBadge, StatusBadge } from "@/components/ui";
 
 export default function PelamarFilter({ applicants }: { applicants: Applicant[] }) {
@@ -11,15 +12,11 @@ export default function PelamarFilter({ applicants }: { applicants: Applicant[] 
   const [posisi, setPosisi] = useState("Semua");
   const [status, setStatus] = useState("Semua");
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return applicants.filter((a) => {
-      if (posisi !== "Semua" && a.posisi !== posisi) return false;
-      if (status !== "Semua" && a.status !== status) return false;
-      if (!needle) return true;
-      return [a.nama, a.domisili, a.posisi, a.id].some((v) => v.toLowerCase().includes(needle));
-    });
-  }, [q, posisi, status, applicants]);
+  const filtered = useMemo(
+    () => filterApplicants(applicants, q, posisi, status),
+    [q, posisi, status, applicants],
+  );
+  const posisiList = useMemo(() => posisiOptions(applicants), [applicants]);
 
   return (
     <div>
@@ -33,17 +30,15 @@ export default function PelamarFilter({ applicants }: { applicants: Applicant[] 
         />
         <select value={posisi} onChange={(e) => setPosisi(e.target.value)} aria-label="Filter posisi" className="rounded-full border border-line bg-white px-3 py-2 text-sm">
           <option>Semua</option>
-          <option>Operator Mesin Sablon</option>
-          <option>Gudang &amp; Pengiriman</option>
-          <option>Bersedia keduanya</option>
+          {posisiList.map((p) => (
+            <option key={p} value={p}>{p}</option>
+          ))}
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter status" className="rounded-full border border-line bg-white px-3 py-2 text-sm">
           <option value="Semua">Semua status</option>
-          <option value="baru">Baru</option>
-          <option value="layak">Layak Dihubungi</option>
-          <option value="tes_wa">Tes WA</option>
-          <option value="cadangan">Cadangan</option>
-          <option value="gugur">Tidak Dilanjutkan</option>
+          {(Object.keys(STATUS_LABEL) as ApplicantStatus[]).map((st) => (
+            <option key={st} value={st}>{STATUS_LABEL[st]}</option>
+          ))}
         </select>
       </div>
       <p className="mb-4 text-sm text-muted">Menampilkan {filtered.length} dari {applicants.length} pelamar • Campaign CMP-202611-001</p>

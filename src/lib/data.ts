@@ -1,6 +1,7 @@
 import rawApplicants from "@/db/applicants.json";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { rowToStep, waFormFromStep, type WaForm } from "@/lib/reversal-core";
 
 export const WA_BUSINESS_NUMBER = "6289671712020";
 export const WA_GREETING = "Halo, Saya Ifa Admin dari Inpack Solution.";
@@ -102,6 +103,30 @@ export async function loadApplicants(): Promise<Applicant[]> {
 export async function loadApplicant(id: string): Promise<Applicant | undefined> {
   const list = await loadApplicants();
   return list.find((a) => a.id === id);
+}
+
+/**
+ * Hasil Tes WA tersimpan per pelamar, untuk mengisi kembali form
+ * Screening (centang, skor per butir, catatan) sesudah muat ulang.
+ * Sebelumnya screening_steps hanya ditulis, tidak pernah dibaca untuk
+ * tampilan, jadi form selalu kosong lagi walau sudah tersimpan.
+ */
+export async function loadWaTests(): Promise<Record<string, WaForm>> {
+  if (!db) return {};
+  try {
+    const { eq } = await import("drizzle-orm");
+    const rows = await db
+      .select()
+      .from(schema.screeningSteps)
+      .where(eq(schema.screeningSteps.stage, "tes_wa"));
+    const map: Record<string, WaForm> = {};
+    for (const r of rows) {
+      if (r.status === "selesai") map[r.applicantId] = waFormFromStep(rowToStep(r));
+    }
+    return map;
+  } catch {
+    return {};
+  }
 }
 
 export const campaign = {

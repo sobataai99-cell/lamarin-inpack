@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Applicant } from "@/lib/data";
 import { waChatLink } from "@/lib/data";
 import { saveDecision } from "@/app/actions";
+import { decisionFromStatus, parseSavedDecision } from "@/lib/reversal-core";
 
 /**
  * Keputusan HRD tersimpan di database Neon (Server Action) supaya Ifa dan
@@ -13,15 +14,7 @@ import { saveDecision } from "@/app/actions";
  */
 export default function DetailActions({ applicant }: { applicant: Applicant }) {
   const router = useRouter();
-  const [decision, setDecision] = useState<string>(() =>
-    ["tes_wa", "wawancara", "percobaan", "kontrak", "dipilih"].includes(applicant.status)
-      ? "lanjut"
-      : applicant.status === "cadangan"
-        ? "cadangan"
-        : applicant.status === "gugur"
-          ? "tidak"
-          : "",
-  );
+  const [decision, setDecision] = useState<string>(() => decisionFromStatus(applicant.status));
   const [reason, setReason] = useState(applicant.dropReason ?? "");
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,9 +23,8 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
     // Cadangan bila belum ada keputusan di database: baca localStorage lama.
     if (decision) return;
     try {
-      const raw = localStorage.getItem(`supertim-decision-${applicant.id}`);
-      if (raw) {
-        const d = JSON.parse(raw) as { decision: string; reason: string };
+      const d = parseSavedDecision(localStorage.getItem(`supertim-decision-${applicant.id}`));
+      if (d) {
         setDecision(d.decision);
         setReason(d.reason);
       }
@@ -86,11 +78,7 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
       /* abaikan */
     }
     setSaved(
-      next === "lanjut"
-        ? "Database belum terhubung — keputusan tersimpan di perangkat ini saja. Kandidat masuk antrean Screening."
-        : next === "cadangan"
-          ? "Database belum terhubung — keputusan tersimpan di perangkat ini saja. Kandidat masuk daftar Cadangan."
-          : "Database belum terhubung — keputusan tersimpan di perangkat ini saja. Kandidat ditandai Tidak Dilanjutkan.",
+      "Database belum terhubung — keputusan tersimpan di perangkat ini saja dan terisi kembali di halaman ini, tetapi status pelamar dan antrean Screening belum berubah sampai database terhubung.",
     );
   }
 

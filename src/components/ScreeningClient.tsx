@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Applicant } from "@/lib/data";
 import { STAGES, WA_GREETING, waBusinessLink, waChatLink } from "@/lib/data";
 import { ScoreBadge, StatusBadge } from "@/components/ui";
 import { saveWaTest } from "@/app/actions";
+import { initialWaForm, type WaForm } from "@/lib/reversal-core";
 
 const WA_TESTS = [
   { id: "motivasi", label: "Motivasi & komitmen bekerja (1–5)" },
@@ -17,7 +19,15 @@ const WA_TESTS = [
 
 const WA_TEMPLATE = `${WA_GREETING} Terima kasih sudah melamar di Inpack Solution. Saya Ifa, admin rekrutmen. Boleh saya lanjutkan dengan Tes WA singkat? Ada 5 pertanyaan, mohon dijawab sejujur-jujurnya ya.`;
 
-export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
+export default function ScreeningClient({
+  queue,
+  waTests,
+}: {
+  queue: Applicant[];
+  /** Hasil Tes WA tersimpan di database per pelamar, untuk isi kembali form. */
+  waTests: Record<string, WaForm>;
+}) {
+  const router = useRouter();
   const [selectedId, setSelectedId] = useState(queue[0]?.id ?? "");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [scores, setScores] = useState<Record<string, string>>({});
@@ -27,12 +37,27 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
 
   const selected = queue.find((a) => a.id === selectedId) ?? queue[0];
 
+  // Isi kembali form dari hasil tersimpan setiap ganti kandidat / muat
+  // ulang: database menang, cadangan localStorage bila database belum
+  // terhubung. Ref supaya refresh sesudah simpan tidak menimpa ketikan.
+  const waTestsRef = useRef(waTests);
   useEffect(() => {
-    setChecks({});
-    setScores({});
-    setNote("");
+    waTestsRef.current = waTests;
+  }, [waTests]);
+  const shownId = selected?.id ?? "";
+  useEffect(() => {
+    let localRaw: string | null = null;
+    try {
+      localRaw = localStorage.getItem(`supertim-teswa-${shownId}`);
+    } catch {
+      /* abaikan */
+    }
+    const form = initialWaForm(waTestsRef.current[shownId], localRaw);
+    setChecks(form.checks);
+    setScores(form.scores);
+    setNote(form.note);
     setSaved("");
-  }, [selectedId]);
+  }, [shownId]);
 
   if (!selected) {
     return <p className="py-8 text-center text-sm text-muted">Belum ada kandidat di antrean Screening. Lanjutkan pelamar dari menu Data Pelamar.</p>;
@@ -49,7 +74,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
 
   async function saveResult() {
     setBusy(true);
-    const res = await saveWaTest(selected.id, { checks, scores, note, avg: avgScore });
+    const res = await saveWaTest(selected.id, { checks, scores, note });
     setBusy(false);
     if (res.ok) {
       try {
@@ -58,6 +83,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
         /* abaikan */
       }
       setSaved(`Hasil Tes WA ${selected.nama} tersimpan di database (rata-rata ${res.avg ?? avgScore}/5), terlihat di semua perangkat. Salah isi? Simpan ulang sebagai koreksi, atau batalkan dari Riwayat di detail pelamar / menu Audit Log.`);
+      router.refresh();
       return;
     }
     if (res.error && res.error !== "Database belum terhubung") {
@@ -72,7 +98,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
     } catch {
       /* abaikan */
     }
-    setSaved(`Hasil Tes WA ${selected.nama} tersimpan di perangkat ini (rata-rata ${avgScore}/5). Lanjutkan ke Wawancara bila lolos.`);
+    setSaved(`Database belum terhubung — hasil Tes WA ${selected.nama} tersimpan di perangkat ini saja (rata-rata ${avgScore}/5) dan terisi kembali di perangkat ini, belum terlihat di perangkat lain.`);
   }
 
   return (
@@ -132,6 +158,11 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
         <section className="rounded-2xl border border-line bg-white p-5 shadow-sm">
           <h3 className="font-bold">Rangkaian Tes WA — {doneCount} dari {WA_TESTS.length} selesai</h3>
           <p className="mt-0.5 text-sm text-muted">Nilai setiap jawaban 1–5. Rata-rata saat ini: {avgScore} / 5.</p>
+          {waTests[selected.id] && (
+            <p className="mt-1 text-xs font-semibold text-emerald-700">
+              Hasil tersimpan sebelumnya terisi kembali di bawah ini — mengubah lalu menyimpan lagi tercatat sebagai koreksi.
+            </p>
+          )}
           <ul className="mt-4 space-y-3">
             {WA_TESTS.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-ivory px-3 py-2">
@@ -165,7 +196,7 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={saveResult} className="rounded-xl bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-50">Simpan Hasil Tes WA</button>
-            <span className="text-xs text-muted self-center">Setelah tersimpan, lanjutkan kandidat ke Wawancara dari menu Data Pelamar.</span>
+            <span className="text-xs text-muted self-center">Keputusan lanjut / cadangan / tidak dilanjutkan diatur dari detail pelamar di menu Data Pelamar.</span>
           </div>
           {saved && <p className="mt-3 text-sm font-semibold text-emerald-700">{saved}</p>}
         </section>

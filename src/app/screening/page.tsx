@@ -1,10 +1,10 @@
 import { connection } from "next/server";
-import { loadApplicants } from "@/lib/data";
+import { loadApplicants, loadWaTests } from "@/lib/data";
 import ScreeningClient from "@/components/ScreeningClient";
 
 export default async function ScreeningPage() {
   await connection();
-  const applicants = await loadApplicants();
+  const [applicants, waTests] = await Promise.all([loadApplicants(), loadWaTests()]);
   // Antrean: yang sudah masuk tahap berikutnya — Layak Dihubungi, Tes WA,
   // Wawancara — plus Cadangan dan Prioritas AI (skor >= 80) agar tidak terlewat.
   const queue = applicants.filter(
@@ -21,7 +21,7 @@ export default async function ScreeningPage() {
           Pilih kandidat di antrean, lakukan Tes WA, catat hasilnya, lalu lanjutkan ke Wawancara.
         </p>
       </div>
-      <ScreeningClient queue={queue} />
+      <ScreeningClient queue={queue} waTests={waTests} />
     </div>
   );
 }

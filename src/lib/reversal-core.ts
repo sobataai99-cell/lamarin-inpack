@@ -16,8 +16,155 @@ export type StepState = {
   stage: string;
   status: string;
   score: number | null;
+  /** Catatan bebas HRD (Tes WA: isi textarea "Catat Hasil Tes"). */
   notes: string;
+  /**
+   * Tes WA saja: butir yang dicentang selesai + skor per butir.
+   * Opsional agar snapshot lama (sebelum kolom checks/scores ada)
+   * tetap bisa dipulihkan; baris database selalu mengisinya.
+   */
+  checks?: string[];
+  scores?: Record<string, string>;
 };
+
+/** Butir Tes WA di menu Screening (id sama dengan checkbox/select di form). */
+export const WA_TEST_IDS = ["motivasi", "tugas", "masalah", "fleksibel", "gaji"] as const;
+
+/** Isian form Tes WA sebagaimana dirender & diisi kembali di menu Screening. */
+export type WaForm = {
+  checks: Record<string, boolean>;
+  scores: Record<string, string>;
+  note: string;
+};
+
+export const EMPTY_WA_FORM: WaForm = { checks: {}, scores: {}, note: "" };
+
+function sanitizeWaForm(raw: Partial<WaForm> | null | undefined): WaForm {
+  const checks: Record<string, boolean> = {};
+  const scores: Record<string, string> = {};
+  for (const id of WA_TEST_IDS) {
+    if (raw?.checks?.[id]) checks[id] = true;
+    const v = raw?.scores?.[id];
+    if (v !== undefined && v !== "") scores[id] = String(v);
+  }
+  return { checks, scores, note: typeof raw?.note === "string" ? raw.note : "" };
+}
+
+/**
+ * Isian awal form Tes WA saat kandidat dipilih / halaman dimuat ulang:
+ * hasil tersimpan di database menang; bila belum ada (database belum
+ * terhubung), cadangan localStorage perangkat ini yang diisi kembali.
+ * Sebelumnya localStorage Tes WA ditulis tapi tidak pernah dibaca,
+ * jadi isian hilang setiap muat ulang.
+ */
+export function initialWaForm(saved: WaForm | null | undefined, localRaw: string | null): WaForm {
+  if (saved) return sanitizeWaForm(saved);
+  if (localRaw) {
+    try {
+      return sanitizeWaForm(JSON.parse(localRaw) as Partial<WaForm>);
+    } catch {
+      /* abaikan cadangan rusak */
+    }
+  }
+  return { ...EMPTY_WA_FORM };
+}
+
+/**
+ * Baris screening_steps <-> StepState. checks/scores disimpan sebagai
+ * JSON di kolom teks supaya centang + skor per butir benar-benar
+ * tersimpan (sebelumnya centang dikirim klien tapi dibuang server).
+ */
+export type StepRow = {
+  stage: string;
+  status: string;
+  score: number | null;
+  notes: string;
+  checks: string;
+  scores: string;
+};
+
+export function stepToRowFields(step: StepState): StepRow {
+  return {
+    stage: step.stage,
+    status: step.status,
+    score: step.score,
+    notes: step.notes,
+    checks: JSON.stringify(step.checks ?? []),
+    scores: JSON.stringify(step.scores ?? {}),
+  };
+}
+
+export function rowToStep(row: Partial<StepRow> & Pick<StepRow, "stage" | "status" | "score" | "notes">): StepState {
+  let checks: string[] = [];
+  const scores: Record<string, string> = {};
+  try {
+    const parsed = JSON.parse(row.checks || "[]") as unknown;
+    if (Array.isArray(parsed)) {
+      checks = parsed.filter((v): v is string => (WA_TEST_IDS as readonly string[]).includes(v as string));
+    }
+  } catch {
+    /* kolom kosong/rusak = belum ada centang */
+  }
+  try {
+    const parsed = JSON.parse(row.scores || "{}") as Record<string, unknown>;
+    for (const id of WA_TEST_IDS) {
+      if (parsed[id] !== undefined && parsed[id] !== "") scores[id] = String(parsed[id]);
+    }
+  } catch {
+    /* kolom kosong/rusak = belum ada skor per butir */
+  }
+  return { stage: row.stage, status: row.status, score: row.score, notes: row.notes, checks, scores };
+}
+
+/**
+ * Uraian lama Tes WA yang hanya tersimpan sebagai teks detail di notes:
+ * "Rata-rata 4.6/5 | motivasi: 5 | tugas: 4 | <catatan bebas>".
+ * Dipakai mengisi kembali form dari baris lama sebelum kolom
+ * checks/scores ada (centang lama tidak tercatat, jadi kosong).
+ */
+export function parseWaDetail(detail: string): WaForm {
+  const scores: Record<string, string> = {};
+  const noteParts: string[] = [];
+  for (const token of detail.split(" | ")) {
+    if (/^Rata-rata [\d.]+\/5$/.test(token)) continue;
+    const m = token.match(/^([a-z_]+): ([1-5])$/);
+    if (m && (WA_TEST_IDS as readonly string[]).includes(m[1]) && !(m[1] in scores) && noteParts.length === 0) {
+      scores[m[1]] = m[2];
+    } else {
+      noteParts.push(token);
+    }
+  }
+  return { checks: {}, scores, note: noteParts.join(" | ") };
+}
+
+/** Form Tes WA dari tahap tersimpan, untuk diisi kembali saat muat ulang. */
+export function waFormFromStep(step: StepState): WaForm {
+  if (step.scores && Object.keys(step.scores).length > 0) {
+    return sanitizeWaForm({
+      checks: Object.fromEntries((step.checks ?? []).map((id) => [id, true])),
+      scores: step.scores,
+      note: step.notes,
+    });
+  }
+  // Baris lama: skor + catatan hanya ada di teks detail notes.
+  if (/^Rata-rata /.test(step.notes)) return parseWaDetail(step.notes);
+  return sanitizeWaForm({
+    checks: Object.fromEntries((step.checks ?? []).map((id) => [id, true])),
+    scores: step.scores ?? {},
+    note: step.notes,
+  });
+}
+
+/** Teks detail Tes WA untuk Audit Log, dibangun dari isian tersimpan. */
+export function waDetailOf(step: StepState): string {
+  const form = waFormFromStep(step);
+  const entries = WA_TEST_IDS.filter((id) => form.scores[id]).map((id) => [id, form.scores[id]] as const);
+  if (entries.length === 0) return step.notes;
+  const avg = (entries.reduce((s, [, v]) => s + Number(v), 0) / entries.length).toFixed(1);
+  return [`Rata-rata ${avg}/5`, ...entries.map(([k, v]) => `${k}: ${v}`), form.note.trim()]
+    .filter(Boolean)
+    .join(" | ");
+}
 
 /** Kolom pelamar yang ikut snapshot & bisa dipulihkan saat batal. */
 export type ApplicantState = {
@@ -68,6 +215,28 @@ export function parseSnapshot(raw: string): PelamarState | null {
 }
 
 export type Decision = "lanjut" | "cadangan" | "tidak";
+
+/** Keputusan yang ditampilkan terpilih di detail, diturunkan dari status tersimpan. */
+export function decisionFromStatus(status: string): Decision | "" {
+  if (["tes_wa", "wawancara", "percobaan", "kontrak", "dipilih"].includes(status)) return "lanjut";
+  if (status === "cadangan") return "cadangan";
+  if (status === "gugur") return "tidak";
+  return "";
+}
+
+/** Cadangan keputusan localStorage (database belum terhubung), divalidasi isinya. */
+export function parseSavedDecision(
+  raw: string | null,
+): { decision: Decision; reason: string } | null {
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw) as { decision?: unknown; reason?: unknown };
+    if (d.decision !== "lanjut" && d.decision !== "cadangan" && d.decision !== "tidak") return null;
+    return { decision: d.decision, reason: typeof d.reason === "string" ? d.reason : "" };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Keputusan HRD. "lanjut" memasukkan pelamar ke antrean Screening
@@ -120,8 +289,16 @@ export function applyWaTest(
   state: PelamarState,
   scores: Record<string, string>,
   note: string,
+  checks: Record<string, boolean> = {},
 ): { state: PelamarState; avg: string; detail: string } | { error: string } {
-  const entries = Object.entries(scores).filter(([, v]) => v !== "");
+  for (const k of Object.keys(scores)) {
+    if (!(WA_TEST_IDS as readonly string[]).includes(k)) {
+      return { error: `Butir Tes WA "${k}" tidak dikenal. Ditolak.` };
+    }
+  }
+  const entries = WA_TEST_IDS.filter((id) => scores[id]).map(
+    (id) => [id, scores[id]] as const,
+  );
   if (entries.length === 0) return { error: "Isi minimal satu skor Tes WA (1–5)." };
   for (const [k, v] of entries) {
     const n = Number(v);
@@ -142,7 +319,12 @@ export function applyWaTest(
     stage: "tes_wa",
     status: "selesai",
     score: Math.min(100, Math.round(avgNum * 20)),
-    notes: detail,
+    // notes = catatan bebas persis isian form; skor per butir + centang
+    // tersimpan terstruktur supaya form terisi kembali saat muat ulang.
+    // Teks detail gabungan tetap masuk Audit Log lewat `detail`.
+    notes: note.trim(),
+    checks: WA_TEST_IDS.filter((id) => checks[id]),
+    scores: Object.fromEntries(entries),
   };
   const steps = state.steps.some((s) => s.stage === "tes_wa")
     ? state.steps.map((s) => (s.stage === "tes_wa" ? step : { ...s }))
