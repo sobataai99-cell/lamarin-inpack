@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Applicant } from "@/lib/data";
 import { waChatLink } from "@/lib/data";
 import { saveDecision } from "@/app/actions";
@@ -11,6 +12,7 @@ import { saveDecision } from "@/app/actions";
  * terhubung, keputusan disimpan di localStorage perangkat ini saja.
  */
 export default function DetailActions({ applicant }: { applicant: Applicant }) {
+  const router = useRouter();
   const [decision, setDecision] = useState<string>(() =>
     ["tes_wa", "wawancara", "percobaan", "kontrak", "dipilih"].includes(applicant.status)
       ? "lanjut"
@@ -40,6 +42,13 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
   }, [applicant.id, decision]);
 
   async function save(next: string) {
+    // "Tidak Dilanjutkan" wajib beralasan: klik pertama hanya membuka
+    // isian alasan, keputusan tersimpan lewat tombol Simpan Keputusan.
+    if (next === "tidak" && !reason.trim()) {
+      setDecision("tidak");
+      setSaved("Isi alasan dulu, lalu klik Simpan Keputusan.");
+      return;
+    }
     setDecision(next);
     setBusy(true);
     const res = await saveDecision(
@@ -61,6 +70,11 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
             ? "Keputusan tersimpan di database — kandidat masuk daftar Cadangan, terlihat di semua perangkat."
             : "Keputusan tersimpan di database — kandidat ditandai Tidak Dilanjutkan, terlihat di semua perangkat.",
       );
+      router.refresh();
+      return;
+    }
+    if (res.error && res.error !== "Database belum terhubung") {
+      setSaved(res.error);
       return;
     }
     try {
@@ -103,6 +117,14 @@ export default function DetailActions({ applicant }: { applicant: Applicant }) {
             placeholder="Contoh: Tidak memenuhi SIM C untuk Gudang"
             className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 font-normal"
           />
+          <button
+            type="button"
+            disabled={busy || !reason.trim()}
+            onClick={() => save("tidak")}
+            className="mt-2 rounded-full bg-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+          >
+            Simpan Keputusan
+          </button>
         </label>
       )}
       {saved && (

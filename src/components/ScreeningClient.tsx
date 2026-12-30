@@ -57,7 +57,11 @@ export default function ScreeningClient({ queue }: { queue: Applicant[] }) {
       } catch {
         /* abaikan */
       }
-      setSaved(`Hasil Tes WA ${selected.nama} tersimpan di database (rata-rata ${avgScore}/5), terlihat di semua perangkat. Lanjutkan ke Wawancara bila lolos.`);
+      setSaved(`Hasil Tes WA ${selected.nama} tersimpan di database (rata-rata ${res.avg ?? avgScore}/5), terlihat di semua perangkat. Salah isi? Simpan ulang sebagai koreksi, atau batalkan dari Riwayat di detail pelamar / menu Audit Log.`);
+      return;
+    }
+    if (res.error && res.error !== "Database belum terhubung") {
+      setSaved(res.error);
       return;
     }
     try {

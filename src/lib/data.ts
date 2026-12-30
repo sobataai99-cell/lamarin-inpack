@@ -257,3 +257,64 @@ export function dashboardStats(list: Applicant[] = applicants) {
   });
   return { perDay, cadangan, prioritas, gugur, waiting, total: list.length };
 }
+
+export type ActivityEntry = {
+  id: number;
+  applicantId: string;
+  applicantName: string;
+  actor: string;
+  action: string;
+  note: string;
+  kind: string;
+  reversalOf: number | null;
+  /** true bila catatan ini sudah dibatalkan (berlabel BATAL). */
+  cancelled: boolean;
+  createdAt: string;
+};
+
+/**
+ * Audit log untuk ditampilkan (menu Audit Log + riwayat di detail
+ * pelamar). Sebelumnya activity_log hanya ditulis, tidak pernah dibaca.
+ */
+export async function loadActivityLog(applicantId?: string, limit = 200): Promise<ActivityEntry[]> {
+  if (!db) return [];
+  try {
+    const { desc, eq } = await import("drizzle-orm");
+    const query = db.select().from(schema.activityLog);
+    const rows = applicantId
+      ? await query
+          .where(eq(schema.activityLog.applicantId, applicantId))
+          .orderBy(desc(schema.activityLog.id))
+          .limit(limit)
+      : await query.orderBy(desc(schema.activityLog.id)).limit(limit);
+    const cancelledIds = new Set(rows.map((r) => r.reversalOf).filter((v) => v !== null));
+    // Untuk riwayat per pelamar semua barisnya termuat; untuk audit global
+    // label BATAL dihitung dari baris pembalik yang ikut termuat.
+    const names = new Map((await loadApplicants()).map((a) => [a.id, a.nama]));
+    return rows.map((r) => ({
+      id: r.id,
+      applicantId: r.applicantId,
+      applicantName: names.get(r.applicantId) ?? r.applicantId,
+      actor: r.actor,
+      action: r.action,
+      note: r.note,
+      kind: r.kind,
+      reversalOf: r.reversalOf,
+      cancelled: cancelledIds.has(r.id),
+      createdAt: r.createdAt.toISOString(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export function formatWib(iso: string): string {
+  return new Date(iso).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }) + " WIB";
+}

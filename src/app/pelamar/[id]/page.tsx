@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ageOf, loadApplicant, requirementChecklist, STAGES } from "@/lib/data";
+import { ageOf, loadActivityLog, loadApplicant, requirementChecklist, STAGES } from "@/lib/data";
 import { Card, ScoreBadge, SectionTitle, StatusBadge } from "@/components/ui";
 import DetailActions from "@/components/DetailActions";
+import HistoryList from "@/components/HistoryList";
+import { CorrectDataButton } from "@/components/ReversalUi";
 
 
 export default async function PelamarDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -11,6 +13,7 @@ export default async function PelamarDetailPage({ params }: { params: Promise<{ 
   await connection();
   const a = await loadApplicant(id);
   if (!a) notFound();
+  const history = await loadActivityLog(id);
   const checklist = requirementChecklist(a);
   const passed = checklist.filter((c) => c.ok).length;
 
@@ -80,9 +83,20 @@ export default async function PelamarDetailPage({ params }: { params: Promise<{ 
           </Card>
           <Card>
             <DetailActions applicant={a} />
+            <div className="mt-3 border-t border-slate-100 pt-3">
+              <CorrectDataButton applicant={a} />
+            </div>
           </Card>
         </div>
       </div>
+
+      <Card>
+        <SectionTitle
+          title="Riwayat & Audit Pelamar"
+          sub="Keputusan, Tes WA, koreksi, dan pembatalan — catatan asal tetap terbaca berlabel BATAL. Batalkan membalik status, tahap/antrean, dan skor ke keadaan sebelum aksi."
+        />
+        <HistoryList entries={history} />
+      </Card>
     </div>
   );
 }

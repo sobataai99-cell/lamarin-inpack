@@ -67,5 +67,12 @@ export const activityLog = pgTable("activity_log", {
   actor: text("actor").notNull().default("Ifa"),
   action: text("action").notNull(),
   note: text("note").notNull().default(""),
+  // Standar pembalikan (29 Des 2026): kind = keputusan | tes_wa | koreksi | batal;
+  // snapshot = JSON keadaan pelamar+tahap SEBELUM aksi (yang dipulihkan saat batal);
+  // reversalOf = id catatan asal yang dibatalkan baris ini (unique index di database
+  // menolak pembatalan kedua / dobel klik).
+  kind: text("kind").notNull().default(""),
+  snapshot: text("snapshot").notNull().default(""),
+  reversalOf: integer("reversal_of"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
